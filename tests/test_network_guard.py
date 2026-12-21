@@ -6,7 +6,7 @@ from src.services.network_guard import NetworkGuard
 
 def test_time_window_allowed(monkeypatch):
     client = Client(
-        name="FedPat",
+        name="Acme",
         time_window_start="07:00",
         time_window_end="20:00",
         active_weekdays_only=True,
@@ -23,7 +23,7 @@ def test_time_window_allowed(monkeypatch):
 
 def test_time_window_rejected_weekend(monkeypatch):
     client = Client(
-        name="FedPat",
+        name="Acme",
         time_window_start="07:00",
         time_window_end="20:00",
         active_weekdays_only=True,
