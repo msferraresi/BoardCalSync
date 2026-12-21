@@ -12,7 +12,7 @@ from src.utils.jira_utils import (
 
 def test_fetch_board_sprints(monkeypatch):
     client = Client(
-        domain="fpatronal.atlassian.net", email="test@test.com", api_token="dummy_token"
+        domain="acme.atlassian.net", email="test@test.com", api_token="dummy_token"
     )
     service = JiraService(client)
 
