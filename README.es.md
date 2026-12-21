@@ -1,196 +1,131 @@
-<div align="center">
-
-# BoardCalSync
-
-**Sincronizá tus tableros, tareas y sprints con cualquier calendario — multiplataforma y listo para agentes.**
-
-<img src="resource/diagrama.gif" alt="Diagrama de BoardCalSync" width="180" />
-
-<p>
-  <a href="README.md">🇺🇸 English</a> | 🇪🇸 <strong>Español</strong>
+<p align="right">
+  <a href="README.md">English</a> | <a href="README.es.md"><b>Español</b></a>
 </p>
 
-</div>
+# BoardCalSync (`board-cal-sync`)
 
-Herramienta de sincronización multiplataforma que integra tableros, tareas y sprints/ciclos (Jira, Trello y otros orígenes extensibles) con distintos calendarios (Outlook/Teams vía MAPI COM en Windows, Google Calendar, exportación `.ics`, etc.).
+Aplicación de escritorio y CLI *headless* diseñada para sincronizar tableros de tareas (actualmente **Jira**) con calendarios (**Outlook Desktop vía MAPI** en Windows y exportación **`.ics`** en macOS/Linux/Windows). Está construida sobre una arquitectura desacoplada **Ports & Adapters** para sumar fácilmente nuevos orígenes de tareas, calendarios destino e integraciones con agentes de IA.
 
-Incluye un motor agnóstico basado en el patrón **Ports & Adapters** (`TaskSourceProvider` → `SyncEngine` → `CalendarProvider`), interfaz web local construida sobre FastAPI y SQLite para administrar múltiples clientes, mapeo dinámico de campos, control de ventanas horarias de red/VPN, y soporte para bandeja del sistema (System Tray) en escritorio.
+<p align="center">
+  <img src="resource/diagrama.gif" alt="Diagrama de flujo de BoardCalSync" width="720" />
+</p>
 
----
+## Características principales
 
-## 🚀 Características Principales
+- **Arquitectura desacoplada (Ports & Adapters):** `SyncEngine` agnóstico que orquesta modelos canónicos (`WorkItem`, `TimeCycle`, `SyncResult`) a través de las interfaces `TaskSourceProvider` y `CalendarProvider`.
+- **CLI *headless* (`cli.py`):** Interfaz de línea de comandos con `--dry-run`, `--apply`, `--calendar {outlook,ics}`, `--output`, `--force` y `--json` pensada para terminal y *skills* de agentes de IA.
+- **Soporte multi-calendario:**
+  - `OutlookMAPIProvider`: Sincronización directa con Outlook Desktop vía MAPI COM en Windows.
+  - `ICSProvider`: Exportador multiplataforma (solo librería estándar de Python) que genera archivos `.ics` compatibles con Apple Calendar, Google Calendar y Outlook.
+- **Bandeja del sistema y panel web:** Panel local de configuración montado sobre FastAPI con archivos estáticos independientes (`static/`).
+- **Guardas de red y horario:** Ventanas horarias configurables, filtro de días hábiles y verificación de VPN (`src/services/network_guard.py`).
 
-- **Arquitectura Extensible (Ports & Adapters):** Desacopla el origen de datos (`Jira`, futuro `Trello`, `Linear`, etc.) del destino de calendario (`Outlook MAPI`, futuro `Google Calendar`, `.ics`, etc.) mediante modelos canónicos (`WorkItem` y `TimeCycle`).
-- **Arquitectura Multicliente (Multi-Tenant):** Configuración independiente de múltiples entornos con intervalos de sincronización propios (`sync_interval_minutes`) y ventanas horarias específicas por cliente.
-- **Control de Conectividad y VPN (`NetworkGuard`):** Valida ventanas horarias operativas (ej. 07:00 a 20:00) y verifica conectividad/VPN antes de disparar consultas para evitar bloqueos y logs de error.
-- **Identificación Unívoca en Calendario:** Eventos prefijados con la conexión del cliente y etiquetas normalizadas de estado (ej. `[Acme] [PROJ-101] [ESTADO: EN CURSO]`) para facilitar filtros y coloreado automático.
-- **Introspección y Mapeo Dinámico de Campos:** Detección automática del catálogo de campos del tablero (ej. en Jira) con asignación interactiva de roles (`Fecha Inicio Real`, `Fecha Fin Real`, `Fecha Inicio Esperada`, `Fecha Fin Esperada`, `Story Points`).
-- **Cálculo de Esfuerzo y Soporte de Worklog:** Conversión automática de Story Points a horas de trabajo proyectadas. En tickets sin puntos asignados (como tareas de soporte o bugs), calcula y refleja automáticamente las horas reales imputadas por el usuario (worklog) en el asunto y cuerpo del evento.
-- **Soporte para Colaboradores y Equipos Compartidos:** Compatibilidad nativa con filtros personalizados (ej. JQL en Jira) para campos de usuarios colaboradores sin desvirtuar el aislamiento de métricas del sprint/ciclo activo.
-- **Métricas de Sprints / Ciclos:** Generación de eventos de Sprint con estado explícito (`[ESTADO: ACTIVO]` o `[ESTADO: CERRADO]`), progreso de Story Points (estimados vs. completados) y desglose de tickets resueltos vs. pendientes.
-- **Consola de Logs Integrada:** Pestaña web con visor en vivo y buscador/filtro en tiempo real por cliente o ticket.
-- **Modo Local sin permisos de Azure AD (Windows):** En entornos Windows, permite conexión nativa directa vía MAPI COM con el cliente Outlook instalado en la máquina.
-
----
-
-## 📁 Estructura del Proyecto
+## Estructura del proyecto
 
 ```text
-BoardCalSync/
+board-cal-sync/
+├── cli.py                       # Punto de entrada CLI headless (list-clients, sync)
+├── main.py                      # Punto de entrada de escritorio (System Tray)
+├── pytest.ini
+├── requirements.txt
+├── requirements-dev.txt
 ├── resource/
-│   └── images.png                  # Icono para la bandeja del sistema
+│   └── diagrama.gif
+├── static/                      # Frontend extraído del panel web
+│   ├── app.js
+│   ├── index.html
+│   └── styles.css
 ├── src/
 │   ├── core/
-│   │   ├── models.py               # Modelos canónicos: WorkItem, TimeCycle, SyncResult
-│   │   └── sync_engine.py          # Orquestador agnóstico (SourceProvider -> CalendarProvider)
-│   ├── providers/
-│   │   ├── base.py                 # Interfaces: TaskSourceProvider y CalendarProvider
-│   │   ├── sources/
-│   │   │   └── jira_source.py      # Adaptador para Jira API / Agile API
-│   │   └── calendars/
-│   │       └── outlook_mapi.py     # Adaptador para Outlook/Teams vía MAPI COM (Windows)
+│   │   ├── __init__.py
+│   │   ├── models.py            # Modelos canónicos (WorkItem, TimeCycle, SyncResult)
+│   │   └── sync_engine.py       # Orquestador agnóstico de sincronización
 │   ├── db/
-│   │   ├── database.py             # Motor y sesión de SQLAlchemy
-│   │   └── models.py               # Modelos: Client, BoardConfig, AppSettings
+│   │   ├── __init__.py
+│   │   ├── database.py          # Motor SQLite y SessionLocal
+│   │   └── models.py            # Modelos SQLAlchemy (Client, BoardConfig, AppSettings)
+│   ├── providers/
+│   │   ├── __init__.py
+│   │   ├── base.py              # Interfaces TaskSourceProvider y CalendarProvider
+│   │   ├── sources/
+│   │   │   ├── __init__.py
+│   │   │   └── jira_source.py   # Adaptador JiraSourceProvider
+│   │   └── calendars/
+│   │       ├── __init__.py
+│   │       ├── ics_provider.py  # Exportador multiplataforma .ics
+│   │       └── outlook_mapi.py  # Adaptador Outlook MAPI para Windows
 │   ├── server/
-│   │   └── web_server.py           # FastAPI UI multisolapa, endpoints REST y visor de logs
+│   │   ├── __init__.py
+│   │   └── web_server.py        # Servidor FastAPI del panel local
 │   ├── services/
-│   │   ├── jira_service.py         # Integración REST de bajo nivel con Jira
-│   │   ├── outlook_service.py      # Manipulación de calendario vía MAPI COM
-│   │   └── network_guard.py        # Validación de ventanas horarias y host de VPN
+│   │   ├── __init__.py
+│   │   ├── jira_service.py
+│   │   ├── network_guard.py
+│   │   └── outlook_service.py
 │   └── utils/
-│       ├── date_utils.py           # Resolución de fechas efectivas y rangos
-│       ├── jira_utils.py           # Parseo de JQL, Story Points y cómputo de Worklog
-│       └── logger.py               # Logger rotativo con persistencia en app.log
-├── tests/
-│   ├── conftest.py                 # Fixtures para pruebas aisladas
-│   ├── test_network_guard.py       # Pruebas de validación de red y horarios
-│   ├── test_jira_service.py        # Pruebas de filtrado y parsing de Jira
-│   └── test_web_server.py          # Pruebas de endpoints FastAPI y SQLite
-├── app.db                          # Base de datos SQLite (generada en runtime)
-├── app.log                         # Archivo de registro local
-├── main.py                         # Entry point y orquestador del System Tray
-├── pytest.ini                      # Configuración y filtros de la suite de pruebas
-├── README.md                       # Documentación técnica
-├── requirements.txt                # Dependencias base (con marcadores de plataforma)
-└── requirements-dev.txt            # Dependencias de desarrollo, testing y compilación
+│       ├── __init__.py
+│       ├── date_utils.py
+│       ├── jira_utils.py
+│       └── logger.py
+└── tests/
+    ├── test_ics_provider.py
+    ├── test_jira_service.py
+    ├── test_network_guard.py
+    ├── test_sync_engine.py
+    └── test_web_server.py
 ```
 
----
+## Instalación
 
-## ⚙️ Requisitos Previos
-
-- **Python 3.10+** (compatible con macOS, Linux y Windows para desarrollo y motor core).
-- **Para el proveedor `outlook_mapi`:** Windows 10/11 x64 con Microsoft Outlook instalado y configurado.
-- **Para el proveedor `jira`:** Token de API de Atlassian generado desde `id.atlassian.com`.
-
----
-
-## 🛠️ Instalación y Entorno
-
-### En macOS / Linux
 ```bash
-# 1. Crear y activar entorno virtual
+git clone git@github.com:msferraresi/board-cal-sync.git
+cd board-cal-sync
+
 python3 -m venv venv
-source venv/bin/activate
-
-# 2. Instalar dependencias (pywin32 se omite automáticamente fuera de Windows)
+source venv/bin/activate   # En Windows: venv\Scripts\activate
 pip install -r requirements-dev.txt
 ```
 
-### En Windows (PowerShell)
-```powershell
-# 1. Crear y activar entorno virtual
-python -m venv venv
-.\venv\Scripts\activate
+## Uso
 
-# 2. Instalar dependencias completas de desarrollo y testing
-pip install -r requirements-dev.txt
-```
-
----
-
-## 💻 Ejecución en Desarrollo
+### Modo escritorio (System Tray + Panel Web)
 
 ```bash
 python main.py
 ```
 
-Al iniciar:
-1. Se crean automáticamente las tablas en `app.db` si no existen.
-2. Se levanta el servidor web local en `http://127.0.0.1:8765`.
-3. Se inicia el bucle de sincronización periódica en segundo plano.
-4. En escritorio, se instancia el icono interactivo en la bandeja del sistema (System Tray).
+### CLI *headless* (`cli.py`)
 
----
+```bash
+# Listar espacios de trabajo / clientes configurados en JSON
+python cli.py list-clients --json
 
-## 📌 Menú de la Bandeja del Sistema (System Tray)
+# Simular sincronización sin modificar el calendario (--dry-run por defecto)
+python cli.py sync --dry-run --json
 
-Al hacer clic derecho sobre el icono en la barra de tareas:
+# Exportar ítems y sprints a un archivo .ics (multiplataforma)
+python cli.py sync --calendar ics --output board_cal_sync.ics --apply
 
-- **Configuración ⚙️:** Abre el navegador en la interfaz web de gestión (solapas General, Conexiones y Logs).
-- **Sincronizar 🔄:** Submenú dinámico con opciones para:
-  - **Todos los clientes 🌐:** Fuerza la sincronización completa de todos los clientes activos.
-  - **[Cliente individual]:** Dispara la sincronización inmediata del cliente seleccionado ignorando su intervalo.
-- **Ver Logs 📄:** Abre el archivo de registro `app.log` local en el editor por defecto.
-- **Pausar / Reanudar ⏸️:** Detiene o reanuda las consultas automáticas de segundo plano.
-- **Salir ❌:** Cierra el servidor y finaliza la aplicación de forma limpia.
+# Sincronizar un cliente específico en Windows usando Outlook MAPI
+python cli.py sync --client "MiCliente" --calendar outlook --apply
+```
 
----
-
-## 🧪 Ejecución de Pruebas Unitarias
+## Ejecución de tests
 
 ```bash
 pytest tests/ -v
 ```
 
----
+Última verificación: **12 passed** (macOS / Python 3.14.0).
 
-## 🎨 Configuración de Colores en Microsoft Teams (Formato Condicional)
+## Compilación del ejecutable (PyInstaller)
 
-Para que Teams resalte los eventos con la paleta de colores por estado, ve a **Teams > Calendario > Configuración (⚙️) > Conditional formatting (Formato condicional)** y da de alta las siguientes reglas mediante la opción **Subject includes**:
-
-| Regla | Condición (*Subject includes*) | Color Sugerido |
-| :--- | :--- | :--- |
-| **Sprint Cerrado** | `[ESTADO: CERRADO]` | Verde oscuro (*Dark green*) |
-| **Sprint Activo** | `[ESTADO: ACTIVO]` | Amarillo (*Yellow*) |
-| **Ticket Cerrado** | `[ESTADO: FINALIZADO]`, `[ESTADO: CERRADO]`, `[ESTADO: RESUELTO]`, `[ESTADO: DONE]` | Verde (*Dark green* / *Green*) |
-| **Ticket Bloqueado / Espera** | `[ESTADO: EN ESPERA]`, `[ESTADO: BLOQUEADO]` | Naranja (*Peach*) |
-| **Ticket En Curso** | `[ESTADO: EN CURSO]`, `[ESTADO: EN DESARROLLO]`, `[ESTADO: IN PROGRESS]` | Púrpura (*Plum*) |
-
-> **Nota de prioridad:** En el listado de reglas, sitúa **Sprint Cerrado** por encima de **Sprint Activo**. Teams evaluará las condiciones en cascada y aplicará el color exacto sobre el calendario.
-
----
-
-## 📦 Compilación a Ejecutable (.exe en Windows)
-
-Para compilar el proyecto en un binario portable e independiente:
-
+**Windows:**
 ```powershell
-# Borrar compilaciones previas
-Remove-Item -Recurse -Force build, dist -ErrorAction SilentlyContinue
-
-# Compilar a ejecutable en Windows
-pyinstaller --noconsole --onefile `
-  --collect-all uvicorn `
-  --collect-all sqlalchemy `
-  --collect-all fastapi `
-  --collect-all pydantic `
-  --add-data "resource;resource" `
-  --add-data "static;static" `
-  --name BoardCalSync main.py
+pyinstaller --noconfirm --onefile --windowed --add-data "static;static" --name BoardCalSync main.py
 ```
 
+**macOS / Linux:**
 ```bash
-# Compilar a ejecutable en macOS o Linux
-pyinstaller --noconsole --onefile \
-  --collect-all uvicorn \
-  --collect-all sqlalchemy \
-  --collect-all fastapi \
-  --collect-all pydantic \
-  --add-data "resource:resource" \
-  --add-data "static:static" \
-  --name BoardCalSync main.py
+pyinstaller --noconfirm --onefile --windowed --add-data "static:static" --name BoardCalSync main.py
 ```
-
-El ejecutable quedará disponible en `dist/BoardCalSync.exe` (Windows) o `dist/BoardCalSync` (macOS/Linux).
