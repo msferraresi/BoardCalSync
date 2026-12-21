@@ -1,14 +1,16 @@
-<p align="right">
-  <a href="README.md">English</a> | <a href="README.es.md"><b>Español</b></a>
-</p>
+<div align="center">
 
-# BoardCalSync (`board-cal-sync`)
+<img src="resource/diagrama.gif" alt="Diagrama de BoardCalSync" width="90" />
+
+# BoardCalSync
 
 Aplicación de escritorio y CLI *headless* diseñada para sincronizar tableros de tareas (actualmente **Jira**) con calendarios (**Outlook Desktop vía MAPI** en Windows y exportación **`.ics`** en macOS/Linux/Windows). Está construida sobre una arquitectura desacoplada **Ports & Adapters** para sumar fácilmente nuevos orígenes de tareas, calendarios destino e integraciones con agentes de IA.
 
-<p align="center">
-  <img src="resource/diagrama.gif" alt="Diagrama de flujo de BoardCalSync" width="720" />
+<p>
+  <a href="README.md">🇺🇸 English</a> | 🇪🇸 <strong>Español</strong>
 </p>
+
+</div>
 
 ## Características principales
 

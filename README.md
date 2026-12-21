@@ -1,14 +1,18 @@
-<p align="right">
-  <a href="README.md"><b>English</b></a> | <a href="README.es.md">Español</a>
-</p>
+<div align="center">
 
-# BoardCalSync (`board-cal-sync`)
+<img src="resource/diagrama.gif" alt="BoardCalSync Diagram" width="90" />
+
+# BoardCalSync
 
 Desktop application and headless CLI designed to synchronize task boards (currently **Jira**) with calendars (**Outlook Desktop via MAPI** on Windows and **`.ics` export** on macOS/Linux/Windows). Built on a decoupled **Ports & Adapters** architecture so new task sources, destination calendars, and AI agent integrations can be plugged in cleanly.
 
-<p align="center">
-  <img src="resource/diagrama.gif" alt="BoardCalSync workflow diagram" width="720" />
+
+
+<p>
+  🇺🇸 <strong>English</strong> | <a href="README.es.md">🇪🇸 Español</a>
 </p>
+
+</div>
 
 ## Key Features
 
