@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>BoardCalSync - Panel de Control</title>
+    <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<div class="container">
+    <h1>⚙️ Panel de Control - BoardCalSync</h1>
+
+    <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('tab-general', this)">⚙️ General</button>
+        <button class="tab-btn" onclick="switchTab('tab-connections', this)">🏢 Conexiones y Clientes</button>
+        <button class="tab-btn" onclick="switchTab('tab-logs', this)">📄 Logs de Ejecución</button>
+    </div>
+
+    <!-- SOLAPA 1: GENERAL -->
+    <div id="tab-general" class="tab-content active">
+        <div class="card">
+            <h2>⏱️ Frecuencia Global del Bucle</h2>
+            <div class="grid">
+                <div><label>Frecuencia de ciclo global (minutos):</label><input type="number" id="app_interval" value="15"></div>
+                <div><label>Puerto Web UI:</label><input type="number" id="app_port" value="8765"></div>
+            </div>
+            <button style="margin-top:15px;" onclick="saveAppSettings()">Guardar Frecuencia</button>
+        </div>
+    </div>
+
+    <!-- SOLAPA 2: CONEXIONES Y TABLEROS -->
+    <div id="tab-connections" class="tab-content">
+        <div class="card">
+            <h2>🏢 Clientes Configurados</h2>
+            <div id="clientslist">Cargando...</div>
+
+            <h3 style="margin-top: 25px;">➕ Agregar Cliente</h3>
+            <div class="grid-3">
+                <div>
+                    <label>Nombre Empresa / Cliente:</label>
+                    <input type="text" id="c_name" placeholder="Ej: MiEmpresa" required>
+                </div>
+                <div>
+                    <label>Dominio Jira:</label>
+                    <input type="text" id="c_domain" placeholder="ejemplo.atlassian.net" required>
+                </div>
+                <div>
+                    <label>Email:</label>
+                    <input type="email" id="c_email" placeholder="usuario@dominio.com" required>
+                </div>
+            </div>
+            <div class="grid-3">
+                <div>
+                    <label>Host VPN (opcional):</label>
+                    <input type="text" id="c_vpn" placeholder="vpn.ejemplo.com">
+                </div>
+                <div>
+                    <label>Horario Operativo (HH:MM):</label>
+                    <div style="display:flex; gap:10px;">
+                        <input type="text" id="c_start" value="07:00">
+                        <input type="text" id="c_end" value="20:00">
+                    </div>
+                </div>
+                <div>
+                    <label>Intervalo de Sincro (minutos):</label>
+                    <input type="number" id="c_interval" value="60">
+                </div>
+            </div>
+            <div>
+                <label>API Token:</label>
+                <input type="password" id="c_token" placeholder="Token de Jira" required>
+            </div>
+            <button style="margin-top:15px;" onclick="createClient()">Guardar Cliente</button>
+        </div>
+
+        <div class="card" id="boardsSection" style="display:none;">
+            <h2 id="currentClientTitle">📋 Tableros del Cliente</h2>
+            <div id="boardslist"></div>
+
+            <h3 id="boardFormTitle" style="margin-top:25px;">➕ Configurar Tablero</h3>
+            <input type="hidden" id="edit_board_db_id" value="">
+
+            <div style="margin-bottom:15px;">
+                <button onclick="fetchJiraCatalog()" style="background:#475569;">🔄 Traer / Actualizar Catálogo de Campos de Jira</button>
+            </div>
+
+            <div class="grid">
+                <div>
+                    <label>Tablero de Jira:</label>
+                    <select id="b_select" onchange="onBoardSelect()"><option value="">-- Seleccionar --</option></select>
+                    <label>Nombre Identificador:</label><input type="text" id="b_name">
+                </div>
+                <div>
+                    <label>JQL Filter:</label><input type="text" id="b_jql" value="assignee = currentUser() AND statusCategory != Done">
+                    <label>Horas por Story Point:</label><input type="number" id="b_hours" value="4">
+                </div>
+            </div>
+
+            <h4 style="margin-top:20px;">🗂️ Mapeo y Uso de Campos de Jira</h4>
+            <input type="text" class="search-box" id="fieldSearch" placeholder="🔍 Buscar campo por nombre..." onkeyup="filterFieldsTable()">
+
+            <div class="table-scroll">
+                <table id="fieldsMappingTable">
+                    <thead>
+                        <tr>
+                            <th style="width:30%;">Campo en Jira</th>
+                            <th style="width:20%;">ID Técnico</th>
+                            <th style="width:30%;">Rol / Uso en la Sincronización</th>
+                            <th style="width:20%; text-align:center;">¿Incluir en Outlook?</th>
+                        </tr>
+                    </thead>
+                    <tbody id="fieldsTbody">
+                        <tr><td colspan="4" style="text-align:center;">Haz clic en 'Traer / Actualizar Catálogo' para ver los campos.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div style="margin-top:15px; display:flex; gap:10px;">
+                <button onclick="saveBoardConfig()">💾 Guardar Configuración de Tablero</button>
+                <button onclick="cancelBoardEdit()" style="background:#64748b;">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SOLAPA 3: LOGS -->
+    <div id="tab-logs" class="tab-content">
+        <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <h2>📄 Logs de Ejecución</h2>
+                <div style="display:flex; gap:10px; width:60%;">
+                    <input type="text" id="logFilter" placeholder="Filtrar por cliente, ticket o error..." onkeyup="filterLogs()">
+                    <button onclick="loadLogs()">Refrescar</button>
+                </div>
+            </div>
+            <div class="log-box" id="logBox">Cargando registros...</div>
+        </div>
+    </div>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

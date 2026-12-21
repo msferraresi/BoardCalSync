@@ -1,4 +1,5 @@
 import os
+import subprocess
 import sys
 import threading
 import time
@@ -6,8 +7,12 @@ import webbrowser
 from datetime import datetime, timedelta
 
 import pystray
-import pythoncom
 from PIL import Image, ImageDraw
+
+if sys.platform == "win32":
+    import pythoncom
+else:
+    pythoncom = None
 
 from src.db.database import SessionLocal, init_db
 from src.db.models import AppSettings, Client
@@ -63,7 +68,8 @@ def execute_sync(force: bool = False, target_client_id: int = None):
     is_syncing = True
 
     session = SessionLocal()
-    pythoncom.CoInitialize()
+    if pythoncom is not None:
+        pythoncom.CoInitialize()
 
     try:
         logger.info(
@@ -96,9 +102,11 @@ def execute_sync(force: bool = False, target_client_id: int = None):
             jira_svc = JiraService(client)
 
             try:
-                all_fields = jira_svc.get_fields()
+                jira_svc.get_fields()
             except Exception as e:
-                logger.error(f"❌ Falla al conectar con Jira de {client.name}: {e}")
+                logger.error(
+                    f"❌ Falla al conectar con el origen de {client.name}: {e}"
+                )
                 continue
 
             if not client.boards:
@@ -146,7 +154,8 @@ def execute_sync(force: bool = False, target_client_id: int = None):
         )
     finally:
         session.close()
-        pythoncom.CoUninitialize()
+        if pythoncom is not None:
+            pythoncom.CoUninitialize()
         is_syncing = False
 
 
@@ -163,10 +172,16 @@ def open_settings(icon=None, item=None):
 
 
 def open_logs(icon=None, item=None):
-    if os.path.exists(LOG_FILE):
-        os.startfile(LOG_FILE)
-    else:
+    if not os.path.exists(LOG_FILE):
         logger.info("El archivo de log aún no se ha generado.")
+        return
+
+    if sys.platform == "win32":
+        os.startfile(LOG_FILE)
+    elif sys.platform == "darwin":
+        subprocess.run(["open", LOG_FILE], check=False)
+    else:
+        subprocess.run(["xdg-open", LOG_FILE], check=False)
 
 
 def toggle_pause(icon=None, item=None):
@@ -266,5 +281,5 @@ if __name__ == "__main__":
         pystray.MenuItem("Salir ❌", on_exit),
     )
 
-    icon = pystray.Icon("JiraTeamsSync", create_tray_icon(), "Jira -> Teams Sync", menu)
+    icon = pystray.Icon("BoardCalSync", create_tray_icon(), "BoardCalSync", menu)
     icon.run()

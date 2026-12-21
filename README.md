@@ -1,176 +1,204 @@
-# Jira to Teams/Outlook Sync (JiraTeamsSync)
+<div align="center">
 
-Herramienta de sincronización en segundo plano para Windows que integra tickets asignados y sprints de Jira Software con el calendario de Outlook/Teams mediante la API local MAPI COM.
+# BoardCalSync
 
-Incluye interfaz web local construida sobre FastAPI y SQLite para administrar múltiples clientes, mapear campos dinámicos mediante introspección de Jira, definir ventanas horarias de red/VPN y controlar la ejecución desde la bandeja del sistema (System Tray).
+**Sync your boards, tasks, and sprints with any calendar — cross-platform and agent-ready.**
 
----
+<img src="resource/diagrama.gif" alt="BoardCalSync Diagram" width="180" />
 
-## 🚀 Características Principales
+<p>
+  🇺🇸 <strong>English</strong> | <a href="README.es.md">🇪🇸 Español</a>
+</p>
 
-- **Arquitectura Multicliente (Multi-Tenant):** Configuración independiente de entornos Jira con intervalos de sincronización propios (`sync_interval_minutes`) y ventanas horarias específicas por cliente.
-- **Control de Conectividad y VPN (`NetworkGuard`):** Valida ventanas horarias operativas (ej. 07:00 a 20:00) y verifica conectividad/VPN antes de disparar consultas para evitar bloqueos y logs de error.
-- **Identificación Unívoca en Calendario:** Eventos prefijados con la conexión del cliente y etiquetas normalizadas de estado (ej. `[Acme] [PROJ-101] [ESTADO: EN CURSO]`) para facilitar filtros y coloreado automático.
-- **Introspección y Mapeo Dinámico de Campos:** Detección automática del catálogo de campos de Jira con asignación interactiva de roles (`Fecha Inicio Real`, `Fecha Fin Real`, `Fecha Inicio Esperada`, `Fecha Fin Esperada`, `Story Points`).
-- **Cálculo de Esfuerzo y Soporte de Worklog:** Conversión automática de Story Points a horas de trabajo proyectadas. En tickets sin puntos asignados (como tareas de soporte o bugs), calcula y refleja automáticamente las horas reales imputadas por el usuario (worklog) en el asunto y cuerpo del evento.
-- **Soporte para Colaboradores y Equipos Compartidos:** Compatibilidad nativa con filtros JQL para campos de usuarios colaboradores sin desvirtuar el aislamiento de métricas del sprint activo.
-- **Métricas de Sprints:** Generación de eventos de Sprint con estado explícito (`[ESTADO: ACTIVO]` o `[ESTADO: CERRADO]`), progreso de Story Points (estimados vs. completados) y desglose de tickets resueltos vs. pendientes.
-- **Consola de Logs Integrada:** Pestaña web con visor en vivo y buscador/filtro en tiempo real por cliente o ticket.
-- **Sin permisos de Azure AD:** Conexión nativa directa vía MAPI COM con el cliente Outlook instalado en la máquina.
+</div>
+
+BoardCalSync is a local-first synchronization tool that bridges task management boards (starting with **Jira Software**, extensible to **Trello** and other sources) with calendars (starting with **Outlook/Teams via MAPI COM on Windows**, extensible to **Google Calendar**, **Microsoft Graph**, and universal **.ics** exports).
+
+It includes a local **FastAPI + SQLite** web dashboard for multi-tenant configuration, dynamic field introspection, VPN/time-window guards, live log viewing, and a System Tray controller. It is designed with a **Ports & Adapters** architecture so it can run both as a desktop app and as a headless CLI/skill for AI agents.
 
 ---
 
-## 📁 Estructura del Proyecto
+## 🚀 Key Features
+
+- **Extensible Architecture (Ports & Adapters):** Decouples task sources (`Jira`, planned `Trello`, `Linear`, etc.) from calendar destinations (`Outlook MAPI`, planned `Google Calendar`, `.ics`, etc.) using canonical models (`WorkItem` and `TimeCycle`).
+- **Multi-Tenant Architecture:** Manage multiple clients/workspaces independently, each with its own sync interval (`sync_interval_minutes`) and operating time windows.
+- **Connectivity & VPN Guard (`NetworkGuard`):** Validates operating hours (e.g., `07:00` – `20:00`, weekdays only) and verifies host/VPN reachability before querying APIs to avoid noisy error logs.
+- **Unique Calendar Identification:** Events are prefixed with the client tag and normalized status labels (e.g., `[Acme] [PROJ-101] [ESTADO: EN CURSO]`) for easy filtering and conditional coloring.
+- **Dynamic Field Introspection & Mapping:** Automatically fetches the source field catalog and lets you map roles interactively (`Real Start Date`, `Real End Date`, `Expected Start Date`, `Expected End Date`, `Story Points`).
+- **Effort Calculation & Worklog Support:** Converts Story Points into projected work hours. For tickets without points (such as support tasks or bugs), it automatically calculates and displays logged user hours (worklog) in the event subject and body.
+- **Collaborator & Shared Team Support:** Compatible with custom JQL filters for collaborator fields without distorting active sprint metrics.
+- **Sprint / Cycle Metrics:** Generates Sprint calendar events with explicit state tags (`[ESTADO: ACTIVO]` / `[ESTADO: CERRADO]`), Story Point progress (estimated vs. completed), and resolved vs. pending ticket breakdowns.
+- **Built-in Log Console:** Web UI tab with a live viewer and real-time search/filter by client, ticket, or error.
+- **No Azure AD Required (Windows MAPI):** Direct native connection via MAPI COM with the locally installed Outlook desktop client.
+- **External Static Frontend:** Clean separation of HTML, CSS, and JS assets under `static/` at the project root.
+
+---
+
+## 📁 Project Structure
 
 ```text
-JiraTeamSync/
+BoardCalSync/
 ├── resource/
-│   └── images.png              # Icono para la bandeja del sistema
+│   ├── images.png              # System tray icon
+│   └── diagrama.gif            # Architecture / demo animation
+├── static/
+│   ├── index.html              # Web control panel UI
+│   ├── styles.css              # Dashboard styles
+│   └── app.js                  # Frontend logic
 ├── src/
+│   ├── core/
+│   │   ├── models.py           # Canonical models: WorkItem, TimeCycle, SyncResult
+│   │   └── sync_engine.py      # Source/calendar-agnostic orchestrator (WIP)
+│   ├── providers/
+│   │   ├── base.py             # Abstract interfaces: TaskSourceProvider & CalendarProvider
+│   │   ├── sources/            # Jira (current), Trello (planned)
+│   │   └── calendars/          # Outlook MAPI (current), Google Calendar / ICS (planned)
 │   ├── db/
-│   │   ├── database.py         # Motor y sesión de SQLAlchemy
-│   │   └── models.py           # Modelos: Client, BoardConfig, AppSettings
+│   │   ├── database.py         # SQLAlchemy engine and session
+│   │   └── models.py           # Models: Client, BoardConfig, AppSettings
 │   ├── server/
-│   │   └── web_server.py       # FastAPI UI multisolapa, endpoints REST y visor de logs
+│   │   └── web_server.py       # FastAPI REST API and static asset server
 │   ├── services/
-│   │   ├── jira_service.py     # Integración REST con Jira API / Agile API
-│   │   ├── outlook_service.py  # Manipulación del calendario vía MAPI COM
-│   │   └── network_guard.py    # Validación de ventanas horarias y host de VPN
+│   │   ├── jira_service.py     # Jira REST API / Agile API integration
+│   │   ├── outlook_service.py  # Outlook calendar manipulation via MAPI COM
+│   │   └── network_guard.py    # Time window and VPN host validation
 │   └── utils/
-│       ├── date_utils.py       # Resolución de fechas efectivas y rangos para Outlook
-│       ├── jira_utils.py       # Parseo de JQL, Story Points y cómputo de Worklog
-│       └── logger.py           # Logger rotativo con persistencia en app.log
+│       ├── date_utils.py       # Effective date resolution and all-day ranges
+│       ├── jira_utils.py       # JQL sanitization, Story Points, and Worklog helpers
+│       └── logger.py           # Rotating logger persisted to app.log
 ├── tests/
-│   ├── conftest.py             # Fixtures para pruebas aisladas
-│   ├── test_network_guard.py   # Pruebas de validación de red y horarios
-│   ├── test_jira_service.py    # Pruebas de filtrado y parsing de Jira
-│   └── test_web_server.py      # Pruebas de endpoints FastAPI y SQLite
-├── app.db                      # Base de datos SQLite (generada en runtime)
-├── app.log                     # Archivo de registro local
-├── main.py                     # Entry point y orquestador del System Tray
-├── pytest.ini                  # Configuración y filtros de la suite de pruebas
-├── README.md                   # Documentación técnica
-├── requirements.txt            # Dependencias base de producción / ejecución
-└── requirements-dev.txt        # Dependencias de desarrollo, testing y compilación
+│   ├── conftest.py             # Isolated pytest fixtures
+│   ├── test_network_guard.py   # Network and schedule validation tests
+│   ├── test_jira_service.py    # Jira filtering and parsing tests
+│   └── test_web_server.py      # FastAPI and SQLite endpoint tests
+├── app.db                      # SQLite database (generated at runtime)
+├── app.log                     # Local log file (generated at runtime)
+├── main.py                     # Desktop entry point and System Tray orchestrator
+├── pytest.ini                  # Pytest configuration
+├── README.md                   # Project documentation
+├── requirements.txt            # Production / runtime dependencies (with platform markers)
+└── requirements-dev.txt        # Development, testing, and build dependencies
 ```
 
 ---
 
-## ⚙️ Requisitos Previos
+## ⚙️ Prerequisites
 
-- Windows 10/11 x64.
-- Python 3.10+.
-- Microsoft Outlook instalado y configurado con la cuenta corporativa.
-- Token de API de Atlassian generado desde id.atlassian.com.
+- **Python 3.10+** (Windows, macOS, or Linux for development and testing).
+- **For Outlook/Teams MAPI local sync:** Windows 10/11 x64 with Microsoft Outlook installed and configured.
+- **For Jira Cloud:** An Atlassian API token generated at `id.atlassian.com`.
 
 ---
 
-## 🛠️ Instalación y Entorno
+## 🛠️ Installation & Setup
 
-PowerShell
+### Windows (PowerShell)
 
-```text
-# 1. Crear y activar entorno virtual
+```powershell
+# 1. Create and activate a virtual environment
 python -m venv venv
 .\venv\Scripts\activate
 
-# 2. Instalar dependencias completas de desarrollo y testing
+# 2. Install development and testing dependencies
+pip install -r requirements-dev.txt
+```
+
+### macOS / Linux (Bash/Zsh)
+
+```bash
+# 1. Create and activate a virtual environment
+python3 -m venv venv
+source venv/bin/activate
+
+# 2. Install development and testing dependencies (pywin32 is skipped automatically)
 pip install -r requirements-dev.txt
 ```
 
 ---
 
-## 💻 Ejecución en Desarrollo
+## 💻 Running in Development
 
-PowerShell
-
-```text
-python .\main.py
+```bash
+python main.py
 ```
 
----
+On startup:
 
-Al iniciar:
-
-1. Se crean automáticamente las tablas en app.db si no existen.
-
-2. Se levanta el servidor web local en <http://127.0.0.1:8765>
-
-3. Se inicia el bucle de sincronización periódica en segundo plano.
-
-4. Se instancia el icono interactivo en la bandeja del sistema (System Tray).
+1. Database tables are automatically created in `app.db` if they do not exist.
+2. The local web server starts at `http://127.0.0.1:8765`.
+3. The background synchronization loop begins.
+4. An interactive icon is placed in the System Tray.
 
 ---
 
-## 📌 Menú de la Bandeja del Sistema (System Tray)
+## 📌 System Tray Menu
 
-Al hacer clic derecho sobre el icono en la barra de tareas de Windows:
+Right-click the tray icon to access:
 
-- Configuración ⚙️: Abre el navegador en la interfaz web de gestión (solapas General, Conexiones y Logs).
-
-- Sincronizar 🔄: Submenú dinámico con opciones para:
-
-  - Todos los clientes 🌐: Fuerza la sincronización completa de todos los clientes activos.
-
-  - [Cliente individual]: Dispara la sincronización inmediata del cliente seleccionado ignorando su intervalo.
-
-- Ver Logs 📄: Abre el archivo de registro app.log local en el editor por defecto.
-
-- Pausar / Reanudar ⏸️: Detiene o reanuda las consultas automáticas de segundo plano.
-
-- Salir ❌: Cierra el servidor y finaliza la aplicación de forma limpia.
+- **Configuración ⚙️:** Opens the web management UI in your browser (`General`, `Connections`, and `Logs` tabs).
+- **Sincronizar 🔄:** Dynamic submenu to trigger:
+  - **Todos los clientes 🌐:** Forces a full sync of all active clients.
+  - **[Individual client]:** Forces an immediate sync for the selected client, ignoring its interval.
+- **Ver Logs 📄:** Opens the local `app.log` file with your default editor.
+- **Pausar / Reanudar ⏸️:** Pauses or resumes automatic background polling.
+- **Salir ❌:** Cleanly stops the server and exits the application.
 
 ---
 
-## 🧪 Ejecución de Pruebas Unitarias
+## 🧪 Running Tests
 
-PowerShell
-
-```text
-# Correr toda la suite de pruebas
+```bash
 pytest tests/ -v
 ```
 
 ---
 
-## 🎨 Configuración de Colores en Microsoft Teams (Formato Condicional)
+## 🎨 Conditional Formatting in Microsoft Teams
 
-Para que Teams resalte los eventos con la paleta de colores por estado, ve a **Teams > Calendario > Configuración (⚙️) > Conditional formatting (Formato condicional)** y da de alta las siguientes reglas mediante la opción **Subject includes**:
+To highlight synced events by status in **Teams > Calendar > Settings (⚙️) > Conditional formatting**, create the following rules using **Subject includes**:
 
-| Regla | Condición (*Subject includes*) | Color Sugerido |
+| Rule | Condition (*Subject includes*) | Suggested Color |
 | :--- | :--- | :--- |
-| **Sprint Cerrado** | `[ESTADO: CERRADO]` | Verde oscuro (*Dark green*) |
-| **Sprint Activo** | `[ESTADO: ACTIVO]` | Amarillo (*Yellow*) |
-| **Ticket Cerrado** | `[ESTADO: FINALIZADO]`, `[ESTADO: CERRADO]`, `[ESTADO: RESUELTO]`, `[ESTADO: DONE]` | Verde (*Dark green* / *Green*) |
-| **Ticket Bloqueado / Espera** | `[ESTADO: EN ESPERA]`, `[ESTADO: BLOQUEADO]` | Naranja (*Peach*) |
-| **Ticket En Curso** | `[ESTADO: EN CURSO]`, `[ESTADO: EN DESARROLLO]`, `[ESTADO: IN PROGRESS]` | Púrpura (*Plum*) |
+| **Closed Sprint** | `[ESTADO: CERRADO]` | Dark green |
+| **Active Sprint** | `[ESTADO: ACTIVO]` | Yellow |
+| **Closed Ticket** | `[ESTADO: FINALIZADO]`, `[ESTADO: CERRADO]`, `[ESTADO: RESUELTO]`, `[ESTADO: DONE]` | Dark green / Green |
+| **Blocked / Waiting Ticket** | `[ESTADO: EN ESPERA]`, `[ESTADO: BLOQUEADO]` | Peach / Orange |
+| **In Progress Ticket** | `[ESTADO: EN CURSO]`, `[ESTADO: EN DESARROLLO]`, `[ESTADO: IN PROGRESS]` | Plum / Purple |
 
-> **Nota de prioridad:** En el listado de reglas, sitúa **Sprint Cerrado** por encima de **Sprint Activo**. Teams evaluará las condiciones en cascada y aplicará el color exacto sobre el calendario.
+> **Priority note:** Place **Closed Sprint** above **Active Sprint** so Teams evaluates rules in cascade and applies the right color.
 
 ---
 
-## 📦 Compilación a Ejecutable (.exe)
+## 📦 Packaging to Executable
 
-Para compilar el proyecto en un binario portable e independiente:
+### Windows (PowerShell)
 
-PowerShell
-
-- Ejecuta el siguiente comando para borrar las compilaciones previas.
-
-```text
+```powershell
+# Remove previous builds
 Remove-Item -Recurse -Force build, dist -ErrorAction SilentlyContinue
-```
 
-- Ejecuta este comando para compilar el proyecto en un archivo exe,
-
-```text
+# Build standalone executable
 pyinstaller --noconsole --onefile `
   --collect-all uvicorn `
   --collect-all sqlalchemy `
   --collect-all fastapi `
   --collect-all pydantic `
   --add-data "resource;resource" `
-  --name JiraTeamsSync main.py
+  --add-data "static;static" `
+  --name BoardCalSync main.py
 ```
 
-El ejecutable quedará disponible en /dist/JiraTeamsSync.exe
+### macOS / Linux (Bash/Zsh)
+
+```bash
+pyinstaller --noconsole --onefile \
+  --collect-all uvicorn \
+  --collect-all sqlalchemy \
+  --collect-all fastapi \
+  --collect-all pydantic \
+  --add-data "resource:resource" \
+  --add-data "static:static" \
+  --name BoardCalSync main.py
+```
+
+The executable will be generated at `dist/BoardCalSync.exe` (Windows) or `dist/BoardCalSync` (macOS/Linux).
