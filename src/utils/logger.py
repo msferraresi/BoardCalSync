@@ -15,7 +15,7 @@ LOG_FILE = os.path.join(get_base_dir(), "app.log")
 
 
 def setup_logger():
-    logger = logging.getLogger("JiraTeamsSync")
+    logger = logging.getLogger("BoardCalSync")
     logger.setLevel(logging.INFO)
 
     if logger.handlers:
