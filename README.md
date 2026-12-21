@@ -10,7 +10,7 @@ Incluye interfaz web local construida sobre FastAPI y SQLite para administrar m�
 
 - **Arquitectura Multicliente (Multi-Tenant):** Configuración independiente de entornos Jira con intervalos de sincronización propios (`sync_interval_minutes`) y ventanas horarias específicas por cliente.
 - **Control de Conectividad y VPN (`NetworkGuard`):** Valida ventanas horarias operativas (ej. 07:00 a 20:00) y verifica conectividad/VPN antes de disparar consultas para evitar bloqueos y logs de error.
-- **Identificación Unívoca en Calendario:** Eventos prefijados con la conexión del cliente y etiquetas normalizadas de estado (ej. `[FedPat] [CBS-5060] [ESTADO: EN CURSO]`) para facilitar filtros y coloreado automático.
+- **Identificación Unívoca en Calendario:** Eventos prefijados con la conexión del cliente y etiquetas normalizadas de estado (ej. `[Acme] [PROJ-101] [ESTADO: EN CURSO]`) para facilitar filtros y coloreado automático.
 - **Introspección y Mapeo Dinámico de Campos:** Detección automática del catálogo de campos de Jira con asignación interactiva de roles (`Fecha Inicio Real`, `Fecha Fin Real`, `Fecha Inicio Esperada`, `Fecha Fin Esperada`, `Story Points`).
 - **Cálculo de Esfuerzo y Soporte de Worklog:** Conversión automática de Story Points a horas de trabajo proyectadas. En tickets sin puntos asignados (como tareas de soporte o bugs), calcula y refleja automáticamente las horas reales imputadas por el usuario (worklog) en el asunto y cuerpo del evento.
 - **Soporte para Colaboradores y Equipos Compartidos:** Compatibilidad nativa con filtros JQL para campos de usuarios colaboradores sin desvirtuar el aislamiento de métricas del sprint activo.
